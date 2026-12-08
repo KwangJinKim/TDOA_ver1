@@ -1,6 +1,6 @@
 """Probe an internal AFE node (passive probe on CH4) against J2 (CH1) with a 1 kHz AFG tone on J1.
 
-usage: python bench/node_probe.py <label> [afg_vpp=0.2] [--out data]
+usage: python node_probe.py <label> [afg_vpp=0.2] [--out data]
 Expected at AFG 200 mVpp (type3 board):
     R14 tap   DC 2.5 V   ~101 mVpp (x0.505)
     U5 out    DC 2.5 V   ~238 mVpp

@@ -3,7 +3,7 @@
 DC (3 shots) -> AC with per-channel autoscale -> rms / pk-pk / top spectral lines (3 shots)
 -> channel correlation matrix -> plot.  Channel settings are restored at the end.
 
-usage: python bench/sensor_noise.py [--out data]
+usage: python sensor_noise.py [--out data]
 Reference (2026-12-08): good channels 2.2-4 mV rms; boost-module tones at ~9.7-10.4 kHz and ~1.03/1.11 MHz.
 """
 import argparse, os, time

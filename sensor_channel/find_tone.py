@@ -1,6 +1,6 @@
 """Which scope channel carries the AFG tone?  Fits the tone on CH1-4 (AC, 0.2 V/div).
 
-usage: python bench/find_tone.py [freq_Hz=1000] [afg_set_vpp=0.2]
+usage: python find_tone.py [freq_Hz=1000] [afg_set_vpp=0.2]
 Used to check cabling: AFG direct into a channel reads ~1.0x, through a good AFE board ~2.35-2.39x.
 """
 import sys, time

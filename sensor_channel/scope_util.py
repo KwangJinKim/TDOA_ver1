@@ -1,12 +1,12 @@
 """Small MSO64 utilities.
 
-usage: python bench/scope_util.py idn             # *IDN?
-       python bench/scope_util.py clear           # device clear after an aborted transfer
-       python bench/scope_util.py probes          # probe type / attenuation / termination per channel
-       python bench/scope_util.py stack|overlay   # one graticule per channel, or all overlaid
-       python bench/scope_util.py zoom <s/div> <centre_s>   e.g. zoom 50e-6 100e-6
-       python bench/scope_util.py unzoom
-       python bench/scope_util.py run             # back to continuous acquisition
+usage: python scope_util.py idn             # *IDN?
+       python scope_util.py clear           # device clear after an aborted transfer
+       python scope_util.py probes          # probe type / attenuation / termination per channel
+       python scope_util.py stack|overlay   # one graticule per channel, or all overlaid
+       python scope_util.py zoom <s/div> <centre_s>   e.g. zoom 50e-6 100e-6
+       python scope_util.py unzoom
+       python scope_util.py run             # back to continuous acquisition
 """
 import sys
 from instruments import Scope

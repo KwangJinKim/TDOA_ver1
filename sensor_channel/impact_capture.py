@@ -3,9 +3,9 @@
 Setup: 4 ch DC 0.6 V/div offset 2.5 V, BW 20 MHz, HiRes, 10 ms/div, trigger at 20 % (-20 ... +80 ms).
 Trigger: EDGE, EITHER slope, level = baseline + 0.2 V (~0.87 g) on <trig_ch>, NORMAL, single sequence.
 
-usage: python bench/impact_capture.py [--trig 1] [--timeout 600] [--tag wait] [--out data]
+usage: python impact_capture.py [--trig 1] [--timeout 600] [--tag wait] [--out data]
 Writes <out>/<tag>_<HHMMSS>.npz (t1..t4, v1..v4 in s / V), .json (per-channel summary) and .png.
-Then run:  python analysis/tdoa.py <file>.npz
+Then run:  python tdoa.py <file>.npz
 """
 import argparse, json, os, sys, time
 import numpy as np

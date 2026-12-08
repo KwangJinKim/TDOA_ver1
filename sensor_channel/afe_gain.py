@@ -1,6 +1,6 @@
 """1 kHz gain of one AFE board (AFG -> J1, J2 -> scope CH<ch>) at several AFG amplitudes.
 
-usage: python bench/afe_gain.py <ch> [vpp ...]      e.g.  python bench/afe_gain.py 4 0.02 0.2 1.0
+usage: python afe_gain.py <ch> [vpp ...]      e.g.  python afe_gain.py 4 0.02 0.2 1.0
 Expected for a good type3 board: gain 2.34-2.39 (J1 referenced), J2 DC 2.43-2.50 V.
 The AFG is left at 200 mVpp with output ON.
 """

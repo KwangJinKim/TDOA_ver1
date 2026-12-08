@@ -3,7 +3,7 @@
 Reopens the camera automatically when frames go all-black (seen when the camera resets on a
 shared USB hub). Close the window or press q to quit.
 
-usage: python tools/cam_live.py
+usage: python cam_live.py
 """
 import cv2, time
 OUT = "cam_latest.jpg"
