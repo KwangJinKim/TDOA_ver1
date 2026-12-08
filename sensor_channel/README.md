@@ -2,6 +2,7 @@
 
 IEPE 가속도 센서(PCB 352C33) 4채널과 type3 AFE 보드로 **충격 도착 시간차(TDOA)** 를 측정하기 위한 벤치 스크립트입니다.
 측정은 Tektronix MSO64로 하고, 보드 점검에는 GW Instek AFG-2005를 씁니다.
+임팩트 해머(Dytran 60210A20)는 AFE 보드를 거쳐 GW Instek GDS-2072A CH1에 연결하고, MSO64 AUX OUT으로 GDS를 외부 트리거해 두 스코프의 시간을 맞춥니다(지연 100 ns 보정).
 
 ## 신호 경로 (채널 1개)
 
@@ -19,13 +20,14 @@ IEPE 가속도 센서(PCB 352C33) 4채널과 type3 AFE 보드로 **충격 도착
 
 | 파일 | 내용 |
 |---|---|
-| `instruments.py` | MSO64(pyvisa)와 AFG(시리얼) 공통 함수: 단일 취득, 파형 읽기, 채널 설정 저장·복원, 사인 피팅. 감도와 채널 색 같은 공통 상수도 여기에 있습니다 |
+| `instruments.py` | MSO64(pyvisa), AFG(시리얼), GDS-2072A(시리얼, 슬레이브 설정과 파형 읽기) 공통 함수: 단일 취득, 파형 읽기, 채널 설정 저장·복원, 사인 피팅. 감도와 채널 색 같은 공통 상수도 여기에 있습니다 |
 | `afe_gain.py` | 보드 한 장의 1 kHz 이득 측정 (AFG → J1, J2 → CHn), 20/200/1000 mVpp |
+| `afe_limit.py` | AFG 진폭을 단계적으로 올려 보드 출력이 어디서 잘리는지 확인 (예상 대비 부족분, g 환산) |
 | `find_tone.py` | AFG 톤이 어느 채널에 나오는지 확인 (케이블·연결 점검) |
 | `node_probe.py` | 보드 내부 노드(R14, U5 출력, U6 +IN …)를 CH4 프로브로 찍어 J2와 비교 |
 | `sensor_noise.py` | 센서 연결 상태의 4채널 DC, 노이즈 rms, 스펙트럼 피크, 채널 간 상관 |
 | `impact_capture.py` | **충격 대기**: 신호가 오면 정지하고 4채널 저장 (npz/json/png) |
-| `tdoa.py` | **충격 분석**: 채널 요약(노이즈, 최대·최소, 잘림), 임계값별 도착 시점, 상호상관 지연, 도착 확대 그래프, 채널별 그래프 |
+| `tdoa.py` | **충격 분석**: 채널 요약(노이즈, 최대·최소, 잘림), 임계값별 도착 시점, 상호상관 지연, 도착 확대 그래프, 채널별 그래프. 해머 데이터가 있으면 접촉 시점, 채널별 접촉 후 도착 시간, 해머 기준 그래프(`_hammer.png`) |
 | `scope_util.py` | 스코프 보조 기능: idn / clear / probes / stack / overlay / zoom / unzoom / run |
 | `cam_live.py` | USB 카메라 실시간 창 (보드 점검용, 검은 화면이면 자동 재연결) |
 | `bench_20261208.md` | 2026-12-08 측정 결과와 판단 |
@@ -45,9 +47,11 @@ python node_probe.py R14 0.2             # R14 노드 프로빙
 # 센서 연결 후
 python sensor_noise.py                   # 조용한 상태의 노이즈
 python impact_capture.py --trig 1        # 충격 대기 (최대 600 s), data/wait_HHMMSS.npz 저장
+python impact_capture.py --trig 1 --tag hammer --gds   # 해머(GDS CH1)도 함께 저장
 
 # 분석
 python tdoa.py data/wait_150746.npz
+python tdoa.py data/hammer_163913.npz   # 해머 기준 그래프 *_hammer.png 포함
 ```
 
 `impact_capture.py`의 기본 트리거는 CH1, 양방향 에지, 기준선 + 0.2 V(약 0.87 g)입니다.

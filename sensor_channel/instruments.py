@@ -108,6 +108,64 @@ class AFG:
         return self.q("OUTP1?")
 
 
+GDS_PORT = "COM22"
+GDS_LATENCY_S = 100.1e-9   # GDS (EXT trig from MSO64 AUX OUT) triggers this long after the MSO64
+
+
+class GDS:
+    """GW Instek GDS-2072A on USB-CDC serial, used as a slave: EXT trigger = MSO64 AUX OUT (A trigger).
+
+    Waveform: volts = raw * (V/div) / 25 (absolute, independent of vertical position).
+    Time: memory is centred on the screen; the trigger sits at index (N/2 - 1) - position/dt
+    (positive position = more post-trigger). The header 'Trigger Address' is garbage for negative
+    positions, so it is computed here instead.
+    """
+    def __init__(self, port=GDS_PORT):
+        import serial
+        self.s = serial.Serial(port, 115200, timeout=3.0)
+
+    def w(self, cmd):
+        self.s.write((cmd + "\n").encode()); time.sleep(0.2)
+
+    def q(self, cmd):
+        self.s.reset_input_buffer(); self.s.write((cmd + "\n").encode()); time.sleep(0.2)
+        return self.s.readline().decode(errors="replace").strip()
+
+    def setup_slave(self, ch=1, vdiv=1.0, vpos=-2.5, tdiv=2e-4, hpos=-0.8e-3, coupling="DC"):
+        """Default: J2 of an AFE board (0..5 V) DC at 1 V/div; window -1.8 ... +0.2 ms around the trigger."""
+        self.w(f":CHANnel{ch}:DISPlay ON"); self.w(f":CHANnel{ch}:COUPling {coupling}")
+        self.w(f":CHANnel{ch}:SCALe {vdiv}"); self.w(f":CHANnel{ch}:POSition {vpos}")
+        self.w(f":TIMebase:SCALe {tdiv}"); self.w(f":TIMebase:POSition {hpos}")
+        self.w(":TRIGger:TYPe EDGE"); self.w(":TRIGger:SOURce EXT"); self.w(":TRIGger:EDGe:SLOP RISE")
+        self.w(":TRIGger:MODe NORMal")
+
+    def single(self):
+        self.w(":SINGle")
+
+    def read(self, ch=1):
+        """Return (t [s] on the MSO64 time axis, v [V], header dict)."""
+        import struct
+        self.s.reset_input_buffer(); self.s.write(f":ACQuire{ch}:MEMory?\n".encode()); buf = b""
+        while b"#" not in buf:
+            c = self.s.read(1)
+            if not c:
+                raise TimeoutError("GDS: no waveform header")
+            buf += c
+        hdr = buf[:-1].decode(errors="replace"); nd = int(self.s.read(1)); n = int(self.s.read(nd)); raw = b""
+        while len(raw) < n:
+            raw += self.s.read(n - len(raw))
+        self.s.read(1)
+        f = dict(kv.split(",", 1) for kv in hdr.split(";") if "," in kv)
+        y = np.array(struct.unpack(">%dh" % (n // 2), raw), dtype=float)
+        dt = float(f["Sampling Period"]); vdiv = float(f["Vertical Scale"]); hpos = float(f["Horizontal Position"])
+        itrig = (len(y) // 2 - 1) - hpos / dt
+        t = (np.arange(len(y)) - itrig) * dt + GDS_LATENCY_S
+        return t, y * vdiv / 25.0, f
+
+    def restore_view(self):
+        self.w(":TIMebase:SCALe 2e-7"); self.w(":TIMebase:POSition -1e-7"); self.w(":TRIGger:MODe AUTO"); self.w(":RUN")
+
+
 def sine_fit(v, xinc, f0):
     """Least-squares amplitude (Vpp) of f0 and residual rms."""
     n = np.arange(len(v)) * xinc

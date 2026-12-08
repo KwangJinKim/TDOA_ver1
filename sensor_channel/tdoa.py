@@ -6,7 +6,10 @@
 3) plots   : <file>_arrival.png (zoom, one panel per channel, ordered by arrival)
              <file>_channels.png (full record, one panel per channel)
 
-usage: python tdoa.py data/wait_150746.npz [--win -300 500] [--ref-thr 0.3] [--no-plot]
+usage: python tdoa.py data/wait_150746.npz [--win -200 800] [--ref-thr 0.3] [--no-plot]
+       --win is relative to the first arrival (impacts can start up to ~1 ms before the trigger)
+       If the npz holds the hammer (th, vh from impact_capture.py --gds), the contact time and the time
+       of flight to each sensor are printed as well.
 
 Bench findings (2026-12-08):
 - Small thresholds (0.2-1 g) give a consistent arrival order. Cross-correlation is only trustworthy
@@ -26,8 +29,9 @@ LIM_HI, LIM_LO = 10.5, -10.7  # output limits [g]
 CH = (1, 2, 3, 4)
 
 ap = argparse.ArgumentParser()
-ap.add_argument("npz"); ap.add_argument("--win", nargs=2, type=float, default=[-300, 500], help="arrival window [us]")
-ap.add_argument("--ref-thr", type=float, default=0.3, help="threshold [g] used for ordering"); ap.add_argument("--no-plot", action="store_true")
+ap.add_argument("npz"); ap.add_argument("--win", nargs=2, type=float, default=[-200, 800], help="window [us] relative to first arrival")
+ap.add_argument("--ref-thr", type=float, default=0.3, help="threshold [g] used for ordering")
+ap.add_argument("--hwin", nargs=2, type=float, default=[-100, 600], help="hammer-referenced plot window [us]"); ap.add_argument("--no-plot", action="store_true")
 A = ap.parse_args()
 
 z = np.load(A.npz); t = z["t1"]; dt = t[1] - t[0]
@@ -56,8 +60,20 @@ print(f"\narrival order at {A.ref_thr} g: " + " -> ".join(f"CH{c} ({rel(c)})" fo
 if len(arrived) < 2:
     print("  -> fewer than 2 channels saw the event: not an impact on the structure (cable/sensor touched?)")
 
-print(f"\n[2] cross-correlation vs CH{ref} (first-arrival window {A.win[0]:.0f} .. {A.win[1]:.0f} us; + = later)")
-w = (t > A.win[0] * 1e-6) & (t < A.win[1] * 1e-6); dec = 10
+t_contact = np.nan
+if "th" in z.files:   # impact hammer recorded on the GDS (same time axis)
+    th, vh = z["th"], z["vh"]; hb = vh[th < th[0] + 0.5e-3].mean(); dh = vh - hb; kh = int(np.argmax(np.abs(dh)))
+    hit = np.flatnonzero(np.abs(dh) > max(0.1 * abs(dh[kh]), 0.12))
+    t_contact = th[hit[0]] if len(hit) else np.nan
+    print(f"\nhammer: peak {dh[kh]:+.3f} V at {th[kh]*1e6:+.1f} us, contact (10 % of peak) at {t_contact*1e6:+.1f} us")
+    if not np.isnan(t_contact):
+        print("  time of flight (first |a| > %.1f g minus contact): " % A.ref_thr +
+              ", ".join(f"CH{c} {(on[c]-t_contact)*1e6:.0f} us" for c in arrived))
+
+t0w = 0.0 if np.isnan(on[ref]) else on[ref]
+w0, w1 = t0w + A.win[0] * 1e-6, t0w + A.win[1] * 1e-6
+print(f"\n[2] cross-correlation vs CH{ref} (window {w0*1e6:.0f} .. {w1*1e6:.0f} us from trigger; + = later)")
+w = (t > w0) & (t < w1); dec = 10
 r0 = g[ref][w][::dec]; r0 = r0 - r0.mean()
 for c in arrived[1:]:
     x = g[c][w][::dec]; x = x - x.mean(); xc = np.correlate(x, r0, "full"); k = int(np.argmax(xc))
@@ -92,3 +108,26 @@ if not A.no_plot:
     fig.suptitle(f"{os.path.basename(stem)} - each channel separately (red dotted = output limit)"); fig.tight_layout()
     fig.savefig(stem + "_channels.png", dpi=110)
     print(f"\nplots: {stem}_arrival.png, {stem}_channels.png")
+
+    if not np.isnan(t_contact):   # hammer-referenced view: t = 0 at hammer contact, one panel per channel
+        tc = t_contact; h0, h1 = A.hwin[0] * 1e-6, A.hwin[1] * 1e-6
+        fig, ax = plt.subplots(1 + len(order), 1, figsize=(11, 2.0 * (1 + len(order))), sharex=True)
+        mh = (th - tc > h0) & (th - tc < h1)
+        ax[0].plot((th[mh] - tc) * 1e6, dh[mh], color="k", lw=1.4); ax[0].axvline(0, color="r", lw=1.2)
+        ax[0].text(0.01, 0.80, f"HAMMER   contact = 0 (10 % of peak),  peak {dh[kh]:+.2f} V at {(th[kh]-tc)*1e6:+.0f} us",
+                   transform=ax[0].transAxes, fontsize=10, bbox=dict(fc="white", ec="none", alpha=.8))
+        ax[0].set_ylabel("V"); ax[0].grid(alpha=.3)
+        m = (t - tc > h0) & (t - tc < h1); tt = (t[m] - tc) * 1e6
+        for a, c in zip(ax[1:], order):
+            a.plot(tt, g[c][m], color=COL[c], lw=1.2); a.axvline(0, color="r", lw=1)
+            if np.isnan(on[c]):
+                lab = f"CH{c}   no arrival above {A.ref_thr} g"
+            else:
+                tof = (on[c] - tc) * 1e6; a.axvline(tof, color="k", ls="--", lw=1)
+                lab = f"CH{c}   arrival {tof:.0f} us after contact"
+            a.text(0.01, 0.80, lab, transform=a.transAxes, fontsize=10, bbox=dict(fc="white", ec="none", alpha=.8))
+            a.set_ylabel("g"); a.grid(alpha=.3); a.set_ylim(-11.5, 11.5)
+        ax[-1].set_xlabel("time from hammer contact [us]")
+        fig.suptitle(f"{os.path.basename(stem)} - hammer-referenced, channels in arrival order "
+                     f"(red = contact, dashed = first |a| > {A.ref_thr} g)")
+        fig.tight_layout(); fig.savefig(stem + "_hammer.png", dpi=110); print(f"plot:  {stem}_hammer.png")
